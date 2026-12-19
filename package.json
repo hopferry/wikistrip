@@ -1,0 +1,11 @@
+{
+  "name": "wikistrip",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node tests/offline.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}

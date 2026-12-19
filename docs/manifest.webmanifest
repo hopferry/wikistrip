@@ -1,0 +1,16 @@
+{
+  "name": "Wikistrip",
+  "short_name": "Wikistrip",
+  "description": "An illustrated offline library of practical field guides.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#fbfaf5",
+  "background_color": "#fbfaf5",
+  "icons": [
+    {"src":"assets/192.png","type":"image/png","sizes":"192x192"},
+    {"src":"assets/512.png","type":"image/png","sizes":"512x512"},
+    {"src":"assets/512.png","type":"image/png","sizes":"512x512","purpose":"maskable"}
+  ]
+}
