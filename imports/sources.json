@@ -1,0 +1,14 @@
+{
+  "nlm":["MedlinePlus · US National Library of Medicine","US public domain","https://medlineplus.gov/about/using/usingcontent/"],
+  "cdc":["CDC","US public domain","https://www.cdc.gov/other/agencymaterials.html"],
+  "nps":["National Park Service","US public domain","https://www.nps.gov/aboutus/disclaimer.htm"],
+  "fema":["FEMA · Ready.gov","US public domain","https://www.fema.gov/about/website-information#copyright"],
+  "noaa":["NOAA National Ocean Service","US public domain","https://oceanservice.noaa.gov/about/faq.html"],
+  "nws":["National Weather Service","US public domain","https://www.weather.gov/index.php/disclaimer"],
+  "gov":["UK Government · Crown copyright","Open Government Licence v3.0","https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"],
+  "fcdo":["UK Foreign, Commonwealth & Development Office · Crown copyright","Open Government Licence v3.0","https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"],
+  "wp":["Wikipedia contributors","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0/"],
+  "voy":["Wikivoyage contributors","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0/"],
+  "se":["Stack Exchange","CC BY-SA per post","https://stackoverflow.com/help/licensing"],
+  "tldr":["© 2014–present tldr-pages team and contributors","CC BY 4.0","https://creativecommons.org/licenses/by/4.0/"]
+}

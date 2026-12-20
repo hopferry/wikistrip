@@ -32,17 +32,16 @@ addEventListener('offline', connection)
 connection()
 
 const query = $('#query'), content = $('#content'), intro = $('#intro')
-const saved = new Set(read('saved', []))
-const topicIcons = ['heart-pulse','droplets','tent','compass','cloud-lightning','wrench']
+const aliases = {embers:'campfire',layers:'nws-cold-during'}
+const saved = new Set(read('saved', []).map(id => aliases[id]||id))
+const topicIcons = ['heart-pulse','droplets','tent','compass','cloud-lightning','wrench','siren','pill','hammer','sprout','radio','calculator','laptop','languages','stethoscope']
 const featured = ['boil','bleeding','lost','blackout']
-let topics, sources, guides, route, current, installPrompt
-const count = n => n + (n === 1 ? ' guide' : ' guides')
-const back = (href='library', label='Library') => `<a class="back" href="#${href}">${icon('arrow-left')}${label}</a>`
-const external = (url,label) => `<a target="_blank" rel="noopener noreferrer" href="${url}">${label} ${icon('external-link')}</a>`
-
+let topics, sources, guides, tools, route, current, installPrompt, limit=40
+const count = n => n.toLocaleString('en-GB') + (n === 1 ? ' entry' : ' entries')
+const back = (href='library', label='Library') => `<a class="back" href="#${esc(href)}">${icon('arrow-left')}${esc(label)}</a>`
 function bookmark(g) {
   const active = saved.has(g.id)
-  return `<button class="save" data-id="${g.id}" aria-label="${active ? 'Unsave' : 'Save'} ${g.title}" aria-pressed="${active}">${icon('bookmark')}</button>`
+  return `<button class="save" data-id="${g.id}" aria-label="${active ? 'Unsave' : 'Save'} ${esc(g.title)}" aria-pressed="${active}">${icon('bookmark')}</button>`
 }
 document.addEventListener('click', event => {
   const button = event.target.closest('.save')
@@ -57,49 +56,42 @@ document.addEventListener('click', event => {
 })
 function rows(items) {
   return `<div class="rows">${items.map(g => `<div class="row">
-    <a href="#guide/${g.id}">${icon(topicIcons[g.topic])}<span>${g.title}<small>${topics[g.topic]}</small></span></a>
+    <a href="#guide/${g.id}">${icon(topicIcons[g.topic])}<span>${esc(g.title)}<small>${topics[g.topic]} · ${esc(publisher(g.source).split(' · ')[0])}</small></span></a>
     ${bookmark(g)}</div>`).join('')}</div>`
 }
 function home() {
-  return `<div class="heading"><h2>Browse by topic</h2>
+  return `${shortcuts()}<div class="heading"><h2>Browse by topic</h2>
     <a class="textlink" href="#all">All ${count(guides.length)} ${icon('arrow-right')}</a></div>
     <div class="grid">${topics.map((name,i) => `<a class="topic" href="#topic/${i}">
-      <span class="art" style="--pos:${i%3*50}% ${i<3?0:100}%"></span>
+      ${i<6?`<span class="art" style="--pos:${i%3*50}% ${i<3?0:100}%"></span>`:`<span class="symbol">${icon(topicIcons[i])}</span>`}
       <span><strong>${name}</strong><small>${count(guides.filter(g => g.topic === i).length)}</small></span>
       ${icon('chevron-right')}</a>`).join('')}</div>
     <div class="heading"><h2>Quick reference</h2></div>
     ${rows(featured.map(id => guides.find(g => g.id === id)))}`
 }
 function list() {
-  const words = query.value.toLowerCase().trim().split(/\s+/).filter(Boolean)
+  const words = normalized(query.value).trim().split(/\s+/).filter(Boolean)
   $('#clear').hidden = !query.value
   $('kbd').hidden = !!query.value
   if (!words.length && route === 'library') {
     content.innerHTML = home()
     return
   }
-  let matches = guides.filter(g => (route !== 'saved' || saved.has(g.id)) &&
+  const links=route==='library'||route==='all'?shortcuts(words):''
+  const filter=$('#language')?.value
+  const matches = guides.filter(g=>(!filter || g.title.startsWith(filter+' · ')) && (route !== 'saved' || saved.has(g.id)) &&
     (route !== 'topic' || g.topic === current) && words.every(w => g.text.includes(w)))
-  const score = g => words.reduce((n,w) => n + (g.title.toLowerCase().includes(w) ? 3 : g.tags.includes(w) ? 2 : 0), 0)
-  if (words.length) matches.sort((a,b) => score(b)-score(a))
-  content.innerHTML = matches.length ? `
+  const score = g => words.reduce((n,w) => n + (g.key===w ? 20 : g.key.includes(w) ? 8 : g.tags.includes(w) ? 4 : 0), 0)
+  if (words.length) matches.sort((a,b) => score(b)-score(a) || a.rank-b.rank)
+  const page = matches.slice(0,limit)
+  content.innerHTML = links + (matches.length ? `
     <div class="heading"><h2>${words.length ? 'Search results' : count(matches.length)}</h2>
-    ${words.length ? `<span class="count">${count(matches.length)}</span>` : ''}</div>${rows(matches)}` :
-    `<div class="empty">${icon(words.length ? 'search':'bookmark')}<h2>${words.length?'No matches':'No saved guides yet'}</h2>
-    ${words.length?'Try a shorter search or a different keyword.':'Tap the bookmark on a guide to keep it here.'}
-    <a class="textlink" href="#all">Browse all guides ${icon('arrow-right')}</a></div>`
-}
-function reader(g) {
-  const [name,url] = sources[g.source]
-  return `<article class="reader">
-    ${back(history.state?.origin || 'topic/'+g.topic, history.state?.label || topics[g.topic])}
-    <a class="tag" href="#topic/${g.topic}">${icon(topicIcons[g.topic])}${topics[g.topic]}</a>
-    <div class="titlebar"><h1>${g.title}</h1>${bookmark(g)}</div>
-    ${g.topic === 0 ? '<p class="notice">In an emergency, call local emergency services and follow the dispatcher’s instructions. This is a quick reference for adults.</p>' : ''}
-    <ol>${g.steps.map(step => `<li>${step}</li>`).join('')}</ol>
-    <p class="source">Further reading online · ${external(url,name)}</p>
-    ${name.startsWith('UK') ? '<p class="source">Contains public sector information licensed under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/">Open Government Licence v3.0</a>.</p>' : ''}
-    <p class="source">Independent summary · <a href="#about">Sources and limitations</a></p></article>`
+    ${words.length ? `<span class="count">${count(matches.length)}</span>` : ''}</div>${rows(page)}
+    ${page.length<matches.length?`<button class="primary more" id="more">Show more · ${matches.length-page.length} left</button>`:''}` :
+    `<div class="empty">${icon(words.length ? 'search':'bookmark')}<h2>${words.length?'No matches':'No saved entries yet'}</h2>
+    ${words.length?'Try a shorter search or a different keyword.':'Tap the bookmark on an entry to keep it here.'}
+    <a class="textlink" href="#all">Browse all entries ${icon('arrow-right')}</a></div>`)
+  if($('#more'))$('#more').onclick=()=>{limit+=40;list()}
 }
 function about() {
   return `<article class="reader">${back()}<h1>About Wikistrip</h1>
@@ -110,12 +102,13 @@ function about() {
     <button class="primary" id="install" ${installPrompt?'':'hidden'}>${icon('smartphone')}Install Wikistrip</button>
     <h2>Take everything offline</h2>
     <p>Open Wikistrip from your home screen while connected. On the <a href="#library">Library</a> tab tap <b>Download library</b>. Wait for <b>Ready offline</b>, then try opening it in airplane mode.</p>
-    <p>All guides, search, fonts and artwork are included. External links need internet. Clearing site data or running low on storage can remove downloads. Check before you travel.</p>
+    <p>All entries, tools, search, fonts and artwork are included. External links need internet. Clearing site data or running low on storage can remove downloads. Check before you travel.</p>
     <h2>Sources and limitations</h2>
-    <p class="notice">Wikistrip is a general reference. It has no live warnings or maps. The guides have not had independent clinical review. Seek professional help in an emergency and follow local instructions.</p>
-    <p>Each guide links to further reading. Sources include the US National Park Service, National Weather Service, US Geological Survey, CDC, UK public sector guidance and MedlinePlus. The summaries are written independently.</p>
-    <p>Links and references do not imply endorsement by any agency, including CDC, ATSDR, HHS or the US Government. Original CDC guidance is available free from ${external('https://www.cdc.gov/','CDC')}.</p>
-    <p>Contains public sector information licensed under the ${external('https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/','Open Government Licence v3.0')}.</p>
+    <p class="notice">Wikistrip is a general reference. It has no live warnings or maps. US emergency numbers and services appear in many sources. Check your local numbers before travel. Imported health material has not had independent clinical review by Wikistrip. Seek professional help in an emergency and follow local instructions.</p>
+    <p>Edition dated 20 Dec 2026. Every entry is an excerpt, summary published by its source, or selection of original text. Formatting, links, media and navigation have been simplified. Language entries group published phrase pairs. References open online.</p>
+    <p>${cdcNote} The original CDC materials are available free at ${external('https://www.cdc.gov/','CDC')}. ${government()}</p>
+    <div class="sources">${Object.keys(sources).map(k=>`<p>${esc(publisher(k))}<br>${licence(k)}</p>`).join('')}</div>
+    <p>Creative Commons entries retain the licences displayed in the reader. Agency guidance, volunteer reference articles and community answers have different review standards. This is a fixed snapshot and can become outdated.</p>
     <p>${external('https://github.com/hopferry/wikistrip','Source code and credits')}</p></article>`
 }
 addEventListener('beforeinstallprompt', event => {
@@ -131,25 +124,38 @@ addEventListener('click', async event => {
 })
 
 function render() {
-  const [page,id] = location.hash.slice(1).split('/')
+  let [page,id] = location.hash.slice(1).split('/')
+  if(page==='guide' && ['units','timing'].includes(id)) page='tool'
+  if(page==='guide' && Object.hasOwn(aliases,id))id=aliases[id]
+  limit=history.state?.limit||40
   const g = guides.find(g => g.id === id)
-  route = ['all','saved','about'].includes(page) || (page === 'topic' && topics[+id]) || (page === 'guide' && g) ? page : 'library'
+  route = ['all','saved','about'].includes(page) || (page === 'topic' && topics[+id]) || (page === 'tool' && Object.hasOwn(utilities,id)) || (page === 'guide' && g) ? page : 'library'
   current = +id
-  const title = {saved:'Saved guides',all:'All guides',topic:topics[current],library:'Your offline library',about:'About',guide:g?.title}[route]
+  const title = {saved:'Saved guides',all:'All entries',topic:topics[current],library:'Your offline library',about:'About',guide:g?.title,tool:utilities[id]?.[0]}[route]
   document.title = title + ' · Wikistrip'
   document.querySelectorAll('nav a').forEach(a => {
     if (a.hash === '#' + (['about','saved'].includes(route) ? route : 'library')) a.setAttribute('aria-current','page')
     else a.removeAttribute('aria-current')
   })
   $('.hero').hidden = route !== 'library'
-  $('.search').hidden = ['guide','about'].includes(route)
+  $('.search').hidden = ['guide','about','tool'].includes(route)
   query.value = history.state?.search || ''
   intro.innerHTML = ''
-  if (route === 'guide') content.innerHTML = reader(g)
+  if(route==='tool')showTool(id)
+  else if (route === 'guide') content.innerHTML = reader(g)
   else if (route === 'about') content.innerHTML = about()
   else {
     if (route !== 'library') intro.innerHTML = back() + `<h1>${title}</h1>`
+    if(route==='topic' && current===13) {
+      const names=[...new Set(guides.filter(g=>g.topic===13).map(g=>g.title.split(' · ')[0]))]
+      intro.insertAdjacentHTML('beforeend', `<select aria-label="Language" id="language"><option value="">All languages</option>${names.map(n=>'<option>'+esc(n)+'</option>').join('')}</select>`)
+      $('#language').value=history.state?.language||''
+      $('#language').onchange=()=>{limit=40;list()}
+    }
     list()
+    if(route==='saved' && (saved.has('units')||saved.has('timing'))) {
+      intro.insertAdjacentHTML('beforeend',shortcuts())
+    }
   }
   window.scrollTo(0,history.state?.scroll || 0)
 }
@@ -161,7 +167,7 @@ document.addEventListener('click', event => {
   if (a.classList.contains('back') && history.state?.origin) return history.back()
   const state = {}
   if (a.hash.startsWith('#guide/')) {
-    history.replaceState({search:query.value,scroll:scrollY},'')
+    history.replaceState({search:query.value,scroll:scrollY,limit,language:$('#language')?.value},'')
     state.origin = location.hash.slice(1) || 'library'
     state.label = query.value ? 'Search results' : $('#intro h1')?.textContent || 'Library'
   }
@@ -169,7 +175,7 @@ document.addEventListener('click', event => {
   render()
 })
 addEventListener('popstate', () => guides && render())
-query.oninput = list
+query.oninput = ()=>{limit=40;list()}
 $('#clear').onclick = () => { query.value=''; list(); query.focus() }
 document.addEventListener('keydown', e => {
   if ($('.search').hidden) return
@@ -178,12 +184,16 @@ document.addEventListener('keydown', e => {
 })
 async function load() {
   try {
-    const response = await fetch('./library.json')
-    const data = await response.json()
+    const response = await fetch('./library.bin')
+    if(!response.ok) throw Error('Library unavailable')
+    const data = await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json()
+    tools=data.tools
     topics = data.topics
     sources = data.sources
-    guides = data.guides.map(([id,topic,title,source,tags,...steps]) => ({
-      id,topic,title,source,tags,steps,text:[title,topics[topic],tags,...steps].join(' ').toLowerCase()
+    guides = data.guides.map(([id,topic,title,source,url,tags,body,credits]) => ({
+      id,topic,title,source,url,tags:normalized(tags),body,credits,key:normalized(title),
+      text:normalized([title,topics[topic],tags,publisher(source),...body.flat()].join(' ')),
+      rank: ['se','voy','wp','tldr'].includes(source) ? 2 : featured.includes(id) ? 0 : 1
     }))
     render()
   } catch (error) {
@@ -199,7 +209,7 @@ let busy = false
 function offlineStatus({ready,bytes,update}) {
   if (busy) return
   download.innerHTML = ready && !update ? icon('circle-check')+'Ready offline' :
-    icon('download')+(update ? 'Update library':'Download library')+`<small>${Math.ceil(bytes/1000)} KB</small>`
+    icon('download')+(update ? 'Update library':'Download library')+`<small>${(bytes/1e6).toFixed(2)} MB</small>`
   download.onclick = ready && !update ? () => { location.hash='about' } : saveLibrary
 }
 function askWorker(type) {

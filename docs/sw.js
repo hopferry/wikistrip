@@ -1,3 +1,4 @@
+// Release 571f9f63b796ccb9
 'use strict'
 importScripts('./files.js')
 const prefix = 'wikistrip:' + self.registration.scope
@@ -13,7 +14,8 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()))
 
 // Only a complete edition is visible to readers, including during an update.
 async function active() {
-  const response = await caches.match(pointer,{cacheName:prefix})
+  const store = await caches.open(prefix)
+  const response = await store.match(pointer)
   return response && response.json()
 }
 async function status() {
@@ -33,11 +35,26 @@ async function storeEdition(send) {
   for (const [path,bytes,hash] of FILES) {
     const target = url(path)
     // Reuse the HTTP cache on a first download, but never accept stale bytes.
-    let response = await fetch(target,{cache:'force-cache'})
-    if (!response.ok || await digest(await response.clone().arrayBuffer()) !== hash) {
-      response = await fetch(target,{cache:'reload'})
-      if (!response.ok || await digest(await response.clone().arrayBuffer()) !== hash) throw Error(path)
+    let response
+    for (const mode of ['force-cache','reload']) {
+      const candidate = await fetch(target,{cache:mode})
+      if (!candidate.ok) continue
+      const reader = candidate.clone().body.getReader()
+      const parts = []
+      let received = 0
+      while (true) {
+        const chunk = await reader.read()
+        if (chunk.done) break
+        parts.push(chunk.value)
+        received += chunk.value.length
+        if (bytes > 250000) send(Math.min(99,Math.floor((done+Math.min(bytes,received))*100/total)))
+      }
+      if (received === bytes && await digest(await new Blob(parts).arrayBuffer()) === hash) {
+        response = candidate
+        break
+      }
     }
+    if (!response) throw Error(path)
     await cache.put(target,response)
     done += bytes
     send(Math.min(99,Math.floor(done*100/total)))

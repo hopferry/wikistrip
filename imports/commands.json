@@ -1,0 +1,6 @@
+{
+  "common": "pwd ls cd mkdir tree file stat du df date cal uptime whoami hostname head tail cat less more sort uniq cut wc tr fold fmt nl diff comm find locate basename dirname readlink realpath grep awk sed split paste touch cp mv ln gzip gunzip tar zip unzip bzip2 xz zstd 7z rar unrar jq yq csvkit iconv strings hexdump xxd bc expr factor printf echo clear reset env printenv history man help apropos type which whereis alias watch time sleep jobs ps top htop lsof free uname arch screen tmux nano vim emacs ffmpeg ffprobe convert identify magick pdftotext pdfinfo pandoc exiftool sox vlc mpv sqlite3 python node tldr",
+  "linux": "lsblk lscpu lsusb lspci free uptime df du journalctl dmesg acpi upower sensors timedatectl hostnamectl localectl inxi fdisk lsb_release lshw lsmod systemctl",
+  "osx": "sw_vers system_profiler diskutil caffeinate say open pbcopy pbpaste sips textutil mdls pmset",
+  "windows": "dir cd cls chdir tree findstr type ver systeminfo tasklist clip where fc assoc attrib chkdsk ipconfig powercfg help more date time"
+}

@@ -4,9 +4,10 @@ const {readFile} = require('node:fs/promises')
 const {createServer} = require('node:http')
 const {extname,join} = require('node:path')
 const {once} = require('node:events')
-const {guides} = require('../docs/library.json')
+const {gunzipSync} = require('node:zlib')
+const {guides,topics} = JSON.parse(gunzipSync(require('node:fs').readFileSync(join(__dirname,'../docs/library.bin'))))
 
-const mime = {'.html':'text/html','.js':'text/javascript','.css':'text/css',
+const mime = {'.bin':'application/octet-stream','.html':'text/html','.js':'text/javascript','.css':'text/css',
   '.svg':'image/svg+xml','.json':'application/json','.webmanifest':'application/manifest+json',
   '.png':'image/png','.webp':'image/webp','.woff2':'font/woff2'}
 let interrupted = false
@@ -30,8 +31,9 @@ async function check(engine, url) {
     page.on('pageerror', console.error)
     await page.goto(url)
     await page.waitForSelector('#download small')
+    await page.waitForSelector('.topic')
     console.log(engine.name(),await page.locator('#download').innerText())
-    assert.equal(await page.locator('.topic').count(),6)
+    assert.equal(await page.locator('.topic').count(),topics.length)
     await page.fill('#query','boil')
     await page.click('a[href="#guide/boil"]')
     await page.click('.save')
@@ -63,19 +65,62 @@ async function check(engine, url) {
     await page.waitForSelector('text=Ready offline')
     await page.click('nav a[href="#saved"]')
     await page.click('a[href="#guide/boil"]')
-    assert.match(await page.locator('ol').innerText(), /vigorous rolling boil/)
+    assert.match(await page.locator('.prose').innerText(),/cannot make water containing fuel/)
+    assert.match(await page.locator('.credit').innerText(),/CDC/)
+    await page.click('nav a[href="#library"]')
+    await page.click('[href="#tool/units"]')
+    await page.selectOption('#family',{label:'Temperature'})
+    await page.fill('#value','100')
+    assert.match(await page.locator('#result').innerText(),/212/)
+    await page.selectOption('#from',{label:'°F'})
+    await page.fill('#value','32')
+    assert.equal(await page.locator('.conversion b').first().textContent(),'0')
+    await page.click('.back')
+    await page.click('[href="#tool/timing"]')
+    assert.match(await page.locator('#result').innerText(),/45 min/)
+    await page.click('.back')
+    await page.click('[href="#tool/morse"]')
+    assert.equal(await page.locator('.signal').innerText(),'... --- ...')
+    await page.click('.back')
+    await page.click('[href="#tool/numbers"]')
+    await page.fill('#country','Japan')
+    assert.match(await page.locator('#result').innerText(),/119/)
+    assert.equal(await page.locator('#result section').count(),1)
+    await page.click('.back')
+    await page.click('a[href="#topic/13"]')
+    await page.selectOption('#language','Spanish')
+    assert.ok(await page.locator('.rows .row').count()>4)
+    await page.click('a[href="#guide/say-spanish-basics"]')
+    assert.ok(await page.locator('.pairs dd').count()>4)
+    await page.click('.back')
+    await page.waitForSelector('#language')
+    assert.equal(await page.inputValue('#language'),'Spanish')
     await page.click('nav a[href="#library"]')
     await page.click('.heading a')
-    assert.equal(await page.locator('.row').count(),guides.length)
-    for (const [id,,,source,,...steps] of guides) {
-      // Leave room for back/forward operations under WebKit’s History API rate limit.
-      if (engine === webkit) await page.waitForTimeout(220)
-      await page.click('a[href="#guide/'+id+'"]')
-      assert.equal(await page.locator('li').count(),steps.length,source)
+    assert.equal(await page.locator('.row').count(),40)
+    await page.click('#more')
+    assert.equal(await page.locator('.row').count(),80)
+    // Render the entire collection into an isolated DOM. Avoid thousands of history events.
+    const audit=await page.evaluate(()=>{
+      const template=document.createElement('template')
+      let count=0
+      for(const g of guides){
+        template.innerHTML=reader(g)
+        if(!template.content.querySelector('.credit a[href^="https://"]') ||
+          !template.content.querySelector('.prose')?.textContent ||
+          template.content.querySelector('script,iframe,[onclick],a[href^="javascript:"]'))throw Error(g.id)
+        count++
+      }
+      return count
+    })
+    assert.equal(audit,guides.length)
+    for(const [id] of guides.filter((g,i)=>guides.findIndex(row=>row[3]===g[3])===i)){
+      await page.goto(url+'#guide/'+id)
+      await page.waitForSelector('.prose')
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),id)
-      await page.click('.back')
-      await page.waitForSelector('.rows')
     }
+    await page.click('nav a[href="#library"]')
+    await page.click('.heading a')
     await page.click('#theme')
     await page.reload()
     await page.waitForSelector('html.dark .rows')
